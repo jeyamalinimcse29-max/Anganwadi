@@ -1,0 +1,564 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Growth Register - Anganwadi</title>
+    <link rel="stylesheet" href="/static/style.css">
+</head>
+<body>
+    <header class="app-header">
+        <div class="app-header-inner">
+            <h1>&#x1F4CB; Growth Register</h1>
+            <div class="header-actions">
+                <button class="btn btn-primary btn-sm" id="addRecordBtn">+ <span class="btn-label">Add Record</span></button>
+                <button class="btn btn-outline btn-sm" id="resetBtn" title="Reset to sample data">&#x21bb;</button>
+            </div>
+        </div>
+    </header>
+
+    <div id="toastContainer" class="toast-container"></div>
+
+    <div class="container">
+        <div id="statsBar" class="stats-bar"></div>
+
+        <div class="controls-bar">
+            <div class="search-box">
+                <span class="search-icon">&#x1F50D;</span>
+                <input type="text" id="searchInput" placeholder="Search by child name..." autocomplete="off">
+            </div>
+            <div class="filter-group" id="filterGroup">
+                <button class="filter-btn active" data-filter="">All</button>
+                <button class="filter-btn" data-filter="alert">Alert</button>
+                <button class="filter-btn" data-filter="monitor">Monitor</button>
+                <button class="filter-btn" data-filter="normal">Normal</button>
+                <button class="filter-btn" data-filter="baseline">Baseline</button>
+            </div>
+        </div>
+
+        <div id="recordCount" class="record-count"></div>
+
+        <div id="contentArea">
+            <div class="loading-state" id="loadingState">
+                <div class="spinner"></div>
+                <p>Loading records...</p>
+            </div>
+
+            <div class="empty-state" id="emptyState" style="display:none;">
+                <div class="empty-icon">&#x1F4AD;</div>
+                <h3>No Records Found</h3>
+                <p id="emptyMessage">Add your first measurement to start tracking children's growth.</p>
+                <button class="btn btn-primary" onclick="openAddModal()">+ Add Record</button>
+            </div>
+
+            <div class="error-state" id="errorState" style="display:none;">
+                <div class="error-icon">&#x26A0;</div>
+                <h3>Something Went Wrong</h3>
+                <p id="errorMessage">Failed to load records.</p>
+                <div id="errorDetail" class="error-detail" style="display:none;"></div>
+                <button class="btn btn-primary" onclick="loadRecords()">Try Again</button>
+            </div>
+
+            <div class="table-container" id="tableView" style="display:none;">
+                <div class="table-wrapper">
+                    <table>
+                        <thead>
+                            <tr>
+                                <th onclick="sortRecords('child_name')">Child Name <span class="sort-icon">&#x2195;</span></th>
+                                <th onclick="sortRecords('visit_date')">Visit Date <span class="sort-icon">&#x2195;</span></th>
+                                <th onclick="sortRecords('age_months')">Age <span class="sort-icon">&#x2195;</span></th>
+                                <th onclick="sortRecords('weight_kg')">Weight <span class="sort-icon">&#x2195;</span></th>
+                                <th>Change</th>
+                                <th>Height</th>
+                                <th>Status</th>
+                                <th>Actions</th>
+                            </tr>
+                        </thead>
+                        <tbody id="recordsBody"></tbody>
+                    </table>
+                </div>
+
+                <div class="mobile-card-view" id="mobileCards"></div>
+            </div>
+        </div>
+    </div>
+
+    <div class="modal-overlay" id="recordModal">
+        <div class="modal">
+            <div class="modal-header">
+                <h2 id="modalTitle">Add Measurement Record</h2>
+                <button class="modal-close" onclick="closeModal()">&times;</button>
+            </div>
+            <div class="modal-body">
+                <form id="recordForm" onsubmit="return false;">
+                    <input type="hidden" id="formRecordId">
+                    <input type="hidden" id="formChildId">
+
+                    <div class="form-group">
+                        <label for="formChildName">Child Name <span class="hint">(required)</span></label>
+                        <input type="text" id="formChildName" class="form-control" placeholder="e.g. Aarav Sharma" required>
+                        <div class="form-error" id="errorChildName"></div>
+                    </div>
+
+                    <div class="form-row">
+                        <div class="form-group">
+                            <label for="formAgeMonths">Age <span class="hint">(months, 0-72)</span></label>
+                            <input type="number" id="formAgeMonths" class="form-control" placeholder="e.g. 24" min="0" max="72">
+                            <div class="form-error" id="errorAgeMonths"></div>
+                        </div>
+                        <div class="form-group">
+                            <label for="formVisitDate">Visit Date <span class="hint">(required)</span></label>
+                            <input type="date" id="formVisitDate" class="form-control" required>
+                            <div class="form-error" id="errorVisitDate"></div>
+                        </div>
+                    </div>
+
+                    <div class="form-row">
+                        <div class="form-group">
+                            <label for="formWeight">Weight <span class="hint">(kg, 0-50)</span></label>
+                            <input type="number" id="formWeight" class="form-control" placeholder="e.g. 12.5" min="0" max="50" step="0.1">
+                            <div class="field-nullable">Leave empty if unavailable</div>
+                            <div class="form-error" id="errorWeight"></div>
+                        </div>
+                        <div class="form-group">
+                            <label for="formHeight">Height <span class="hint">(cm, 0-150)</span></label>
+                            <input type="number" id="formHeight" class="form-control" placeholder="e.g. 85" min="0" max="150" step="0.1">
+                            <div class="field-nullable">Leave empty if unavailable</div>
+                            <div class="form-error" id="errorHeight"></div>
+                        </div>
+                    </div>
+
+                    <div id="formServerError" style="display:none;" class="form-error"></div>
+                </form>
+            </div>
+            <div class="modal-footer">
+                <button class="btn btn-secondary" onclick="closeModal()">Cancel</button>
+                <button class="btn btn-primary" id="saveBtn" onclick="saveRecord()">Save Record</button>
+            </div>
+        </div>
+    </div>
+
+    <div class="modal-overlay" id="deleteModal">
+        <div class="modal" style="max-width:400px;">
+            <div class="modal-header">
+                <h2>Delete Record</h2>
+                <button class="modal-close" onclick="closeDeleteModal()">&times;</button>
+            </div>
+            <div class="modal-body">
+                <div class="delete-confirm-content">
+                    <div class="warning-icon">&#x26A0;&#xFE0F;</div>
+                    <p>Are you sure you want to delete this record?</p>
+                    <div id="deleteRecordPreview" class="record-preview"></div>
+                </div>
+            </div>
+            <div class="modal-footer">
+                <button class="btn btn-secondary" onclick="closeDeleteModal()">Cancel</button>
+                <button class="btn btn-danger" id="confirmDeleteBtn" onclick="confirmDelete()">Delete</button>
+            </div>
+        </div>
+    </div>
+
+    <script>
+        let allRecords = [];
+        let currentFilter = '';
+        let currentSearch = '';
+        let currentSortBy = 'visit_date';
+        let currentOrder = 'desc';
+        let deleteTargetId = null;
+
+        const API = '/api';
+
+        async function apiCall(method, path, body) {
+            const opts = {
+                method,
+                headers: { 'Content-Type': 'application/json' },
+            };
+            if (body) opts.body = JSON.stringify(body);
+            const res = await fetch(API + path, opts);
+            const data = await res.json();
+            if (!res.ok) {
+                const msg = data.details ? data.details.join('; ') : data.error || 'Unknown error';
+                throw new Error(msg);
+            }
+            return data;
+        }
+
+        function showToast(message, type) {
+            const container = document.getElementById('toastContainer');
+            const toast = document.createElement('div');
+            toast.className = 'toast toast-' + type;
+            toast.innerHTML = message + ' <button class="toast-close" onclick="this.parentElement.remove()">&times;</button>';
+            container.appendChild(toast);
+            setTimeout(() => {
+                toast.classList.add('toast-out');
+                setTimeout(() => toast.remove(), 250);
+            }, 4000);
+        }
+
+        function closeModal() {
+            document.getElementById('recordModal').classList.remove('open');
+            document.getElementById('recordForm').reset();
+            clearFormErrors();
+        }
+
+        function closeDeleteModal() {
+            document.getElementById('deleteModal').classList.remove('open');
+            deleteTargetId = null;
+        }
+
+        function clearFormErrors() {
+            document.querySelectorAll('.form-error').forEach(el => el.textContent = '');
+            document.querySelectorAll('.form-control.error').forEach(el => el.classList.remove('error'));
+            document.getElementById('formServerError').style.display = 'none';
+        }
+
+        function openAddModal() {
+            clearFormErrors();
+            document.getElementById('modalTitle').textContent = 'Add Measurement Record';
+            document.getElementById('formRecordId').value = '';
+            document.getElementById('formChildId').value = '';
+            document.getElementById('formChildName').value = '';
+            document.getElementById('formAgeMonths').value = '';
+            document.getElementById('formVisitDate').value = new Date().toISOString().split('T')[0];
+            document.getElementById('formWeight').value = '';
+            document.getElementById('formHeight').value = '';
+            document.getElementById('saveBtn').textContent = 'Save Record';
+            document.getElementById('recordModal').classList.add('open');
+        }
+
+        function openEditModal(record) {
+            clearFormErrors();
+            document.getElementById('modalTitle').textContent = 'Edit Measurement Record';
+            document.getElementById('formRecordId').value = record.record_id;
+            document.getElementById('formChildId').value = record.child_id;
+            document.getElementById('formChildName').value = record.child_name;
+            document.getElementById('formAgeMonths').value = record.age_months || '';
+            document.getElementById('formVisitDate').value = record.visit_date;
+            document.getElementById('formWeight').value = record.weight_kg !== null ? record.weight_kg : '';
+            document.getElementById('formHeight').value = record.height_cm !== null ? record.height_cm : '';
+            document.getElementById('saveBtn').textContent = 'Update Record';
+            document.getElementById('recordModal').classList.add('open');
+        }
+
+        function openDeleteModal(record) {
+            deleteTargetId = record.record_id;
+            document.getElementById('deleteRecordPreview').textContent =
+                record.child_name + ' - ' + record.visit_date + ' (' + (record.weight_kg !== null ? record.weight_kg + ' kg' : 'no weight') + ')';
+            document.getElementById('deleteModal').classList.add('open');
+        }
+
+        async function saveRecord() {
+            clearFormErrors();
+            const recordId = document.getElementById('formRecordId').value;
+            const data = {
+                child_name: document.getElementById('formChildName').value.trim(),
+                age_months: document.getElementById('formAgeMonths').value || null,
+                visit_date: document.getElementById('formVisitDate').value,
+                weight_kg: document.getElementById('formWeight').value || null,
+                height_cm: document.getElementById('formHeight').value || null,
+            };
+
+            let clientErrors = false;
+            if (!data.child_name) {
+                document.getElementById('errorChildName').textContent = 'Child name is required';
+                document.getElementById('formChildName').classList.add('error');
+                clientErrors = true;
+            }
+            if (!data.visit_date) {
+                document.getElementById('errorVisitDate').textContent = 'Visit date is required';
+                document.getElementById('formVisitDate').classList.add('error');
+                clientErrors = true;
+            }
+            if (data.weight_kg !== null && (isNaN(data.weight_kg) || data.weight_kg < 0 || data.weight_kg > 50)) {
+                document.getElementById('errorWeight').textContent = 'Must be between 0 and 50';
+                document.getElementById('formWeight').classList.add('error');
+                clientErrors = true;
+            }
+            if (data.height_cm !== null && (isNaN(data.height_cm) || data.height_cm < 0 || data.height_cm > 150)) {
+                document.getElementById('errorHeight').textContent = 'Must be between 0 and 150';
+                document.getElementById('formHeight').classList.add('error');
+                clientErrors = true;
+            }
+            if (clientErrors) return;
+
+            document.getElementById('saveBtn').disabled = true;
+            document.getElementById('saveBtn').textContent = 'Saving...';
+
+            try {
+                if (recordId) {
+                    await apiCall('PUT', '/records/' + recordId, data);
+                    showToast('Record updated successfully', 'success');
+                } else {
+                    const resp = await apiCall('POST', '/records', data);
+                    showToast('Record created successfully', 'success');
+                    if (resp.record && resp.record.status === 'alert') {
+                        showToast('Alert: ' + data.child_name + ' has lost significant weight!', 'error');
+                    } else if (resp.record && resp.record.status === 'monitor') {
+                        showToast('Note: ' + data.child_name + ' has lost some weight. Monitor closely.', 'info');
+                    }
+                }
+                closeModal();
+                await loadRecords();
+            } catch (err) {
+                showToast('Failed to save: ' + err.message, 'error');
+                const serverErr = document.getElementById('formServerError');
+                serverErr.textContent = err.message;
+                serverErr.style.display = 'block';
+            } finally {
+                document.getElementById('saveBtn').disabled = false;
+                document.getElementById('saveBtn').textContent = recordId ? 'Update Record' : 'Save Record';
+            }
+        }
+
+        async function confirmDelete() {
+            if (!deleteTargetId) return;
+            document.getElementById('confirmDeleteBtn').disabled = true;
+            document.getElementById('confirmDeleteBtn').textContent = 'Deleting...';
+            try {
+                await apiCall('DELETE', '/records/' + deleteTargetId);
+                showToast('Record deleted', 'success');
+                closeDeleteModal();
+                await loadRecords();
+            } catch (err) {
+                showToast('Failed to delete: ' + err.message, 'error');
+            } finally {
+                document.getElementById('confirmDeleteBtn').disabled = false;
+                document.getElementById('confirmDeleteBtn').textContent = 'Delete';
+            }
+        }
+
+        function showContent(state) {
+            document.getElementById('loadingState').style.display = 'none';
+            document.getElementById('emptyState').style.display = 'none';
+            document.getElementById('errorState').style.display = 'none';
+            document.getElementById('tableView').style.display = 'none';
+            if (state === 'loading') document.getElementById('loadingState').style.display = 'block';
+            else if (state === 'empty') {
+                document.getElementById('emptyState').style.display = 'block';
+                if (currentSearch) {
+                    document.getElementById('emptyMessage').textContent =
+                        'No records match "' + currentSearch + '". Try a different search term.';
+                } else if (currentFilter) {
+                    document.getElementById('emptyMessage').textContent =
+                        'No records with status "' + currentFilter + '". Try a different filter.';
+                } else {
+                    document.getElementById('emptyMessage').textContent =
+                        'Add your first measurement to start tracking children\'s growth.';
+                }
+            } else if (state === 'error') {
+                document.getElementById('errorState').style.display = 'block';
+            } else if (state === 'data') {
+                document.getElementById('tableView').style.display = 'block';
+            }
+        }
+
+        function renderTable(records) {
+            const tbody = document.getElementById('recordsBody');
+            const cards = document.getElementById('mobileCards');
+
+            if (!records.length) {
+                showContent('empty');
+                return;
+            }
+
+            showContent('data');
+            document.getElementById('recordCount').textContent = records.length + ' record' + (records.length !== 1 ? 's' : '');
+
+            tbody.innerHTML = records.map(r => {
+                const statusClass = r.status || 'normal';
+                const wc = r.weight_change_kg;
+                let wcDisplay = '<span class="missing-value">N/A</span>';
+                let wcClass = '';
+                if (wc !== null && wc !== undefined) {
+                    if (wc > 0) { wcDisplay = '+' + wc.toFixed(2); wcClass = 'positive'; }
+                    else if (wc < 0) { wcDisplay = wc.toFixed(2); wcClass = 'negative'; }
+                    else { wcDisplay = '0.00'; wcClass = 'zero'; }
+                }
+                const rowClass = statusClass === 'alert' ? 'row-alert' : statusClass === 'monitor' ? 'row-monitor' : '';
+                const wtDisplay = r.weight_kg !== null ? r.weight_kg.toFixed(1) : '<span class="missing-value">--</span>';
+                const htDisplay = r.height_cm !== null ? r.height_cm.toFixed(1) : '<span class="missing-value">--</span>';
+                return '<tr class="' + rowClass + '">' +
+                    '<td><strong>' + escapeHtml(r.child_name) + '</strong></td>' +
+                    '<td>' + r.visit_date + '</td>' +
+                    '<td>' + (r.age_months !== null ? r.age_months + ' mo' : '<span class="missing-value">--</span>') + '</td>' +
+                    '<td>' + wtDisplay + '</td>' +
+                    '<td class="weight-change ' + wcClass + '">' + wcDisplay + '</td>' +
+                    '<td>' + htDisplay + '</td>' +
+                    '<td><span class="status-badge ' + statusClass + '">' + statusClass + '</span></td>' +
+                    '<td>' +
+                    '  <button class="btn btn-secondary btn-sm" onclick="openEditModal(getRecord(' + r.record_id + '))" title="Edit">&#x270F;</button>' +
+                    '  <button class="btn btn-danger btn-sm" onclick="openDeleteModal(getRecord(' + r.record_id + '))" title="Delete" style="margin-left:4px;">&#x2716;</button>' +
+                    '</td>' +
+                '</tr>';
+            }).join('');
+
+            cards.innerHTML = records.map(r => {
+                const statusClass = r.status || 'normal';
+                const wc = r.weight_change_kg;
+                let wcDisplay = 'N/A';
+                let wcClass = '';
+                if (wc !== null && wc !== undefined) {
+                    if (wc > 0) { wcDisplay = '+' + wc.toFixed(2); wcClass = 'positive'; }
+                    else if (wc < 0) { wcDisplay = wc.toFixed(2); wcClass = 'negative'; }
+                    else { wcDisplay = '0.00'; wcClass = 'zero'; }
+                }
+                const wtDisplay = r.weight_kg !== null ? r.weight_kg.toFixed(1) + ' kg' : '--';
+                const htDisplay = r.height_cm !== null ? r.height_cm.toFixed(1) + ' cm' : '--';
+                const ageDisplay = r.age_months !== null ? r.age_months + ' mo' : '--';
+                return '<div class="mobile-card card-' + statusClass + '">' +
+                    '<div class="card-top">' +
+                    '  <div class="card-name">' + escapeHtml(r.child_name) + '</div>' +
+                    '  <span class="status-badge ' + statusClass + '">' + statusClass + '</span>' +
+                    '</div>' +
+                    '<div class="card-date">' + r.visit_date + '</div>' +
+                    '<div class="card-details">' +
+                    '  <div class="card-detail-item">' +
+                    '    <div class="card-detail-label">Weight</div>' +
+                    '    <div class="card-detail-value">' + wtDisplay + '</div>' +
+                    '  </div>' +
+                    '  <div class="card-detail-item">' +
+                    '    <div class="card-detail-label">Change</div>' +
+                    '    <div class="card-detail-value weight-change ' + wcClass + '">' + wcDisplay + '</div>' +
+                    '  </div>' +
+                    '  <div class="card-detail-item">' +
+                    '    <div class="card-detail-label">Age</div>' +
+                    '    <div class="card-detail-value">' + ageDisplay + '</div>' +
+                    '  </div>' +
+                    '</div>' +
+                    '<div style="margin-top:10px;display:flex;gap:6px;">' +
+                    '  <button class="btn btn-secondary btn-sm" onclick="event.stopPropagation();openEditModal(getRecord(' + r.record_id + '))">&#x270F; Edit</button>' +
+                    '  <button class="btn btn-danger btn-sm" onclick="event.stopPropagation();openDeleteModal(getRecord(' + r.record_id + '))">&#x2716; Delete</button>' +
+                    '</div>' +
+                '</div>';
+            }).join('');
+        }
+
+        function escapeHtml(text) {
+            if (!text) return '';
+            return text.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
+        }
+
+        function getRecord(id) {
+            return allRecords.find(r => r.record_id === id);
+        }
+
+        function filteredRecords() {
+            let list = allRecords;
+            if (currentSearch) {
+                const q = currentSearch.toLowerCase();
+                list = list.filter(r => r.child_name.toLowerCase().includes(q));
+            }
+            if (currentFilter) {
+                list = list.filter(r => r.status === currentFilter);
+            }
+            const sortCol = currentSortBy === 'visit_date' ? 'visit_date' :
+                currentSortBy === 'child_name' ? 'child_name' :
+                currentSortBy === 'weight_kg' ? 'weight_kg' :
+                currentSortBy === 'age_months' ? 'age_months' : 'visit_date';
+            const dir = currentOrder === 'asc' ? 1 : -1;
+            list.sort((a, b) => {
+                let va = a[sortCol], vb = b[sortCol];
+                if (va === null || va === undefined) va = '';
+                if (vb === null || vb === undefined) vb = '';
+                if (typeof va === 'string') {
+                    return va.localeCompare(String(vb)) * dir;
+                }
+                return (va - vb) * dir;
+            });
+            return list;
+        }
+
+        function renderStats(stats) {
+            const bar = document.getElementById('statsBar');
+            if (!stats) {
+                bar.innerHTML = '';
+                return;
+            }
+            bar.innerHTML =
+                '<div class="stat-card stat-total"><div class="stat-label">Total Records</div><div class="stat-value">' + stats.total_records + '</div></div>' +
+                '<div class="stat-card stat-children"><div class="stat-label">Children</div><div class="stat-value">' + stats.total_children + '</div></div>' +
+                '<div class="stat-card stat-alert"><div class="stat-label">Alert</div><div class="stat-value">' + stats.alert_count + '</div></div>' +
+                '<div class="stat-card stat-monitor"><div class="stat-label">Monitor</div><div class="stat-value">' + stats.monitor_count + '</div></div>';
+        }
+
+        function sortRecords(column) {
+            if (currentSortBy === column) {
+                currentOrder = currentOrder === 'asc' ? 'desc' : 'asc';
+            } else {
+                currentSortBy = column;
+                currentOrder = column === 'child_name' ? 'asc' : 'desc';
+            }
+            document.querySelectorAll('th .sort-icon').forEach(el => el.textContent = '\u2195');
+            renderTable(filteredRecords());
+        }
+
+        async function loadRecords() {
+            showContent('loading');
+            try {
+                const [data, stats] = await Promise.all([
+                    apiCall('GET', '/records'),
+                    apiCall('GET', '/stats')
+                ]);
+                allRecords = data.records;
+                renderStats(stats);
+                renderTable(filteredRecords());
+            } catch (err) {
+                showContent('error');
+                document.getElementById('errorMessage').textContent = 'Failed to load records.';
+                document.getElementById('errorDetail').textContent = err.message;
+                document.getElementById('errorDetail').style.display = 'block';
+            }
+        }
+
+        document.getElementById('searchInput').addEventListener('input', function() {
+            currentSearch = this.value.trim();
+            renderTable(filteredRecords());
+        });
+
+        document.getElementById('filterGroup').addEventListener('click', function(e) {
+            if (e.target.classList.contains('filter-btn')) {
+                document.querySelectorAll('.filter-btn').forEach(b => {
+                    b.className = 'filter-btn';
+                });
+                currentFilter = e.target.dataset.filter;
+                if (currentFilter) {
+                    e.target.classList.add('active', 'active-' + currentFilter);
+                } else {
+                    e.target.classList.add('active');
+                }
+                renderTable(filteredRecords());
+            }
+        });
+
+        document.getElementById('recordModal').addEventListener('click', function(e) {
+            if (e.target === this) closeModal();
+        });
+
+        document.getElementById('deleteModal').addEventListener('click', function(e) {
+            if (e.target === this) closeDeleteModal();
+        });
+
+        document.getElementById('resetBtn').addEventListener('click', async function() {
+            if (!confirm('Reset database to sample data? This will delete all your changes.')) return;
+            try {
+                await apiCall('POST', '/reset');
+                showToast('Database reset with sample data', 'info');
+                await loadRecords();
+            } catch (err) {
+                showToast('Reset failed: ' + err.message, 'error');
+            }
+        });
+
+        document.getElementById('addRecordBtn').addEventListener('click', openAddModal);
+
+        document.getElementById('recordForm').addEventListener('keydown', function(e) {
+            if (e.key === 'Enter') {
+                e.preventDefault();
+                saveRecord();
+            }
+        });
+
+        loadRecords();
+    </script>
+</body>
+</html>
